@@ -28,6 +28,9 @@ Commands:
   generate llms-txt <domain>        Generate an LLMs.txt for a domain
   websites                          List your tracked websites
   prompts <website>                 List prompts for a website
+  prompts visibility <website>      Per question: named or not, who instead, losing, priority subjects
+  topics <website>                  Audiences and topics (subjects), ★ = priority
+  topics priority <website> <topicId> on|off  Put a subject first in the next action plan
   prompt-runs <website> <promptId>  Latest runs for a prompt
   leaderboard <website>             Brand mention leaderboard
   sources <website>                 AI citation sources
@@ -81,7 +84,8 @@ var commandHelp = map[string]string{
 	"scan":              "Usage: xseek scan robots <domain>\n\nCheck which AI bots are allowed or blocked in a domain's robots.txt.",
 	"generate":          "Usage: xseek generate llms-txt <domain>\n\nGenerate an LLMs.txt file for a domain.",
 	"websites":          "Usage: xseek websites\n\nList all tracked websites in your account.\n\nFlags:\n  --format json    Output as JSON",
-	"prompts":           "Usage: xseek prompts <website>\n\nList all prompts tracked for a website.\n\nFlags:\n  --format json    Output as JSON",
+	"prompts":           "Usage: xseek prompts <website>\n       xseek prompts visibility <website> [--days N] [--threshold N]\n\nList all prompts tracked for a website.\n\nvisibility: per tracked question, how often the AI engines named you and who they\nnamed instead, worst first. Also losing (below the threshold, default 50%),\nlosingByTopic, priorityTopics (the subjects starred as priority, every question\nwon or lost) and idle. Prints the API answer as JSON; --format text for a summary.\n\nFlags:\n  --days N         Window in days (default 30, max 180)\n  --threshold N    Losing below this mention rate (default 50)\n  --format json    Output as JSON",
+	"topics":            "Usage: xseek topics <website>\n       xseek topics priority <website> <topicId> on|off\n\nList the website's audiences and their topics (subjects). ★ marks a priority subject.\n\npriority: star or unstar a subject. A priority subject gets at least one action in the\nnext action plan and its actions come first, even when its score is already higher\nthan the others'. Applies from the next plan run. Needs an API key with brand:write.\n\nFlags:\n  --format json    Output as JSON",
 	"prompt-runs":       "Usage: xseek prompt-runs <website> <promptId>\n\nShow the latest runs for a specific prompt.\n\nFlags:\n  --pageSize N     Number of results (default 10)\n  --format json    Output as JSON",
 	"leaderboard":       "Usage: xseek leaderboard <website>\n\nShow the brand mention leaderboard across all prompts.\n\nFlags:\n  --days N         Time window in days (default 30)\n  --format json    Output as JSON",
 	"sources":           "Usage: xseek sources <website>\n\nList AI citation sources — the URLs that AI models cite when mentioning your brand.\n\nFlags:\n  --days N         Filter sources from the last N days (e.g. 1, 7, 30)\n  --pageSize N     Number of results (default 20)\n  --search <term>  Filter by URL, domain, or title\n  --format json    Output as JSON",
@@ -229,7 +233,30 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Usage: xseek prompts <website>")
 			os.Exit(1)
 		}
+		if args[1] == "visibility" {
+			if len(args) < 3 {
+				fmt.Fprintln(os.Stderr, "Usage: xseek prompts visibility <website> [--days N] [--threshold N]")
+				os.Exit(1)
+			}
+			commands.PromptsVisibility(args[2], flags)
+			break
+		}
 		commands.ListPrompts(args[1])
+
+	case "topics":
+		if len(args) >= 2 && args[1] == "priority" {
+			if len(args) < 5 {
+				fmt.Fprintln(os.Stderr, "Usage: xseek topics priority <website> <topicId> on|off")
+				os.Exit(1)
+			}
+			commands.SetTopicPriority(args[2], args[3], args[4])
+			break
+		}
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, "Usage: xseek topics <website>")
+			os.Exit(1)
+		}
+		commands.ListTopics(args[1])
 
 	case "prompt-runs":
 		if len(args) < 3 {
